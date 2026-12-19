@@ -1,0 +1,43 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Category {
+  id          BigInt          @id @default(autoincrement())
+  name        String          @unique @db.VarChar(255)
+  description String          @db.Text
+  reviews     ReviewHistory[]
+}
+
+/// Each row is one version of a review. Rows that share `review_id` are
+/// versions of the same review; the one with the newest `created_at`
+/// (ties broken by the larger `id`) is the current version.
+model ReviewHistory {
+  id          BigInt   @id @default(autoincrement())
+  text        String?  @db.VarChar
+  /// Constrained to 1..10 by the CHECK constraint `ReviewHistory_stars_check`
+  /// (Prisma can't express CHECK constraints, so it lives in the migration SQL).
+  stars       Int
+  review_id   String   @db.VarChar(255)
+  tone        String?  @db.VarChar(255)
+  sentiment   String?  @db.VarChar(255)
+  category_id BigInt
+  category    Category @relation(fields: [category_id], references: [id])
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  // "Latest version of review X" lookups.
+  @@index([review_id, created_at(sort: Desc), id(sort: Desc)])
+  // Per-category listing in (created_at, id) order, which is also the cursor order.
+  @@index([category_id, created_at(sort: Desc), id(sort: Desc)])
+}
+
+model AccessLog {
+  id   BigInt @id @default(autoincrement())
+  text String @db.VarChar
+}
